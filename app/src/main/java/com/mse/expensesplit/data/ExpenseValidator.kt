@@ -16,10 +16,16 @@ object ExpenseValidator {
         members: List<Member>
     ): ExpenseErrors {
         val amount = amountText.toLongOrNull()
-        return if (amount == null || amount <= 0) {
-            ExpenseErrors(amount = "Enter a positive whole-toman amount")
+        val amountError = if (amount == null || amount <= 0) {
+            "Enter a positive whole-toman amount"
         } else {
-            ExpenseErrors()
+            null
         }
+        val participantsError = if (participantIds.isEmpty()) {
+            "Select at least one participant"
+        } else {
+            null
+        }
+        return ExpenseErrors(amount = amountError, participants = participantsError)
     }
 }
