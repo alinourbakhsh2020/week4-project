@@ -45,7 +45,16 @@ object GroupStore {
         updateGroup(groupId) { it.copy(expenses = it.expenses + expense) }
     }
 
-    fun updateExpense(groupId: String, updatedExpense: Expense): Boolean = false
+    fun updateExpense(groupId: String, updatedExpense: Expense): Boolean {
+        val group = groups.firstOrNull { it.id == groupId } ?: return false
+        if (group.expenses.none { it.id == updatedExpense.id }) return false
+        updateGroup(groupId) {
+            it.copy(expenses = it.expenses.map { expense ->
+                if (expense.id == updatedExpense.id) updatedExpense else expense
+            })
+        }
+        return true
+    }
 
     fun removeExpense(groupId: String, expenseId: String): Boolean {
         val group = groups.firstOrNull { it.id == groupId } ?: return false

@@ -19,6 +19,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,6 +92,7 @@ fun GroupScreen(
     groupId: String
 ) {
     val group = GroupStore.groupById(groupId)
+    var editingExpenseId by rememberSaveable(groupId) { mutableStateOf<String?>(null) }
 
     Scaffold(
         topBar = {
@@ -115,11 +117,21 @@ fun GroupScreen(
                     .padding(Dimens.ScreenPadding),
                 verticalArrangement = Arrangement.spacedBy(Dimens.spacingMd)
             ) {
+                val editingExpense = editingExpenseId?.let { id ->
+                    group.expenses.firstOrNull { it.id == id }
+                }
                 MembersSection(group)
                 HorizontalDivider()
-                ExpenseForm(group)
+                ExpenseForm(
+                    group = group,
+                    editingExpense = editingExpense,
+                    onEditingFinished = { editingExpenseId = null }
+                )
                 HorizontalDivider()
-                ReceiptSection(group)
+                ReceiptSection(
+                    group = group,
+                    onEditExpense = { expense -> editingExpenseId = expense.id }
+                )
             }
         }
     }
@@ -168,14 +180,39 @@ private fun MembersSection(group: Group) {
 }
 
 @Composable
-private fun ExpenseForm(group: Group) {
+private fun ExpenseForm(
+    group: Group,
+    editingExpense: Expense?,
+    onEditingFinished: () -> Unit
+) {
     var title by rememberSaveable(group.id) { mutableStateOf("") }
     var amountText by rememberSaveable(group.id) { mutableStateOf("") }
     var payerId by rememberSaveable(group.id) { mutableStateOf<String?>(null) }
     var participantIds by remember(group.id) { mutableStateOf(setOf<String>()) }
     var errors by remember(group.id) { mutableStateOf(ExpenseFormErrors()) }
 
-    Text("Add expense", style = MaterialTheme.typography.titleMedium)
+    fun clearForm() {
+        title = ""
+        amountText = ""
+        payerId = null
+        participantIds = emptySet()
+        errors = ExpenseFormErrors()
+    }
+
+    LaunchedEffect(editingExpense?.id) {
+        if (editingExpense != null) {
+            title = editingExpense.title
+            amountText = editingExpense.amount.toString()
+            payerId = editingExpense.paidById
+            participantIds = editingExpense.participantIds.toSet()
+            errors = ExpenseFormErrors()
+        }
+    }
+
+    Text(
+        if (editingExpense != null) "Edit expense" else "Add expense",
+        style = MaterialTheme.typography.titleMedium
+    )
     TextInput(
         label = "Title",
         value = title,
@@ -235,29 +272,45 @@ private fun ExpenseForm(group: Group) {
             val result = validateExpenseForm(title, amountText, payerId, participantIds, group.members)
             errors = result
             if (result.isValid) {
-                GroupStore.addExpense(
-                    group.id,
-                    Expense(
-                        title = title.trim(),
-                        amount = amountText.toLong(),
-                        paidById = payerId!!,
-                        participantIds = group.members.map { it.id }.filter { it in participantIds }
-                    )
+                val expense = Expense(
+                    id = editingExpense?.id ?: java.util.UUID.randomUUID().toString(),
+                    title = title.trim(),
+                    amount = amountText.toLong(),
+                    paidById = payerId!!,
+                    participantIds = group.members.map { it.id }.filter { it in participantIds }
                 )
-                title = ""
-                amountText = ""
-                payerId = null
-                participantIds = emptySet()
+                if (editingExpense != null) {
+                    GroupStore.updateExpense(group.id, expense)
+                    onEditingFinished()
+                } else {
+                    GroupStore.addExpense(group.id, expense)
+                }
+                clearForm()
             }
         },
         modifier = Modifier
             .fillMaxWidth()
             .testTag("saveExpense")
     )
+    if (editingExpense != null) {
+        SecondaryButton(
+            text = "Cancel editing",
+            onClick = {
+                clearForm()
+                onEditingFinished()
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("cancelEditExpense")
+        )
+    }
 }
 
 @Composable
-private fun ReceiptSection(group: Group) {
+private fun ReceiptSection(
+    group: Group,
+    onEditExpense: (Expense) -> Unit
+) {
     var expensePendingDeletion by remember(group.id) { mutableStateOf<Expense?>(null) }
 
     Text("Receipt", style = MaterialTheme.typography.titleMedium)
@@ -282,11 +335,21 @@ private fun ReceiptSection(group: Group) {
                 "Paid by ${nameOf(expense.paidById)} · shared by ${expense.participantIds.joinToString("، ") { nameOf(it) }}",
                 style = MaterialTheme.typography.bodyMedium
             )
-            SecondaryButton(
-                text = "Delete",
-                onClick = { expensePendingDeletion = expense },
-                modifier = Modifier.testTag("deleteExpense")
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSm)
+            ) {
+                SecondaryButton(
+                    text = "Edit",
+                    onClick = { onEditExpense(expense) },
+                    modifier = Modifier.testTag("editExpense")
+                )
+                SecondaryButton(
+                    text = "Delete",
+                    onClick = { expensePendingDeletion = expense },
+                    modifier = Modifier.testTag("deleteExpense")
+                )
+            }
         }
     }
 
