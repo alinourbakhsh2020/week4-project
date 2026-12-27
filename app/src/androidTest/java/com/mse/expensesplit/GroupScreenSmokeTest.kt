@@ -3,6 +3,7 @@ package com.mse.expensesplit
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mse.expensesplit.data.GroupStore
 import com.mse.expensesplit.ui.screens.GroupScreen
@@ -27,6 +28,6 @@ class GroupScreenSmokeTest {
         rule.setContent { ExpenseSplitTheme { GroupScreen(group.id) } }
 
         rule.onNodeWithTag("expenseTitle").assertIsDisplayed()
-        rule.onNodeWithTag("receiptEmpty").assertIsDisplayed()
+        rule.onNodeWithTag("receiptEmpty").performScrollTo().assertIsDisplayed()
     }
 }
