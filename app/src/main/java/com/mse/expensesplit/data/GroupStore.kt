@@ -35,7 +35,12 @@ object GroupStore {
         return group
     }
 
-    fun deleteGroup(groupId: String): Boolean = false
+    fun deleteGroup(groupId: String): Boolean {
+        val index = groups.indexOfFirst { it.id == groupId }
+        if (index < 0) return false
+        groups.removeAt(index)
+        return true
+    }
 
     fun addMember(groupId: String, name: String): Member {
         val member = Member(name = name)

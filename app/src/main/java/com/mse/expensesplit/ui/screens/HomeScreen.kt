@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -52,6 +53,7 @@ fun HomeScreen(
 ) {
     val groups = GroupStore.allGroups()
     var showCreateDialog by remember { mutableStateOf(false) }
+    var groupPendingDeletion by remember { mutableStateOf<Group?>(null) }
 
     Scaffold(
         topBar = {
@@ -88,7 +90,11 @@ fun HomeScreen(
                 verticalArrangement = Arrangement.spacedBy(Dimens.ListItemSpacing)
             ) {
                 items(groups, key = { it.id }) { group ->
-                    GroupRow(group = group, onClick = { onGroupClick(group.id) })
+                    GroupRow(
+                        group = group,
+                        onClick = { onGroupClick(group.id) },
+                        onDelete = { groupPendingDeletion = group }
+                    )
                 }
             }
         }
@@ -103,6 +109,31 @@ fun HomeScreen(
             onDismiss = { showCreateDialog = false }
         )
     }
+
+    groupPendingDeletion?.let { group ->
+        AlertDialog(
+            onDismissRequest = { groupPendingDeletion = null },
+            title = { Text("Delete group?") },
+            text = { Text("Delete \"${group.name}\" and all of its expenses?") },
+            confirmButton = {
+                PrimaryButton(
+                    text = "Delete",
+                    onClick = {
+                        GroupStore.deleteGroup(group.id)
+                        groupPendingDeletion = null
+                    },
+                    modifier = Modifier.testTag("confirmDeleteGroup")
+                )
+            },
+            dismissButton = {
+                SecondaryButton(
+                    text = "Cancel",
+                    onClick = { groupPendingDeletion = null },
+                    modifier = Modifier.testTag("cancelDeleteGroup")
+                )
+            }
+        )
+    }
 }
 
 /**
@@ -112,22 +143,38 @@ fun HomeScreen(
 fun GroupRow(
     group: Group,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDelete: (() -> Unit)? = null
 ) {
     androidx.compose.material3.Surface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium
     ) {
-        ListItem(
-            headlineContent = { Text(group.name, style = MaterialTheme.typography.titleMedium) },
-            supportingContent = {
-                Text(
-                    "${group.members.size} members · ${group.expenses.size} expenses",
-                    style = MaterialTheme.typography.bodyMedium
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ListItem(
+                modifier = Modifier.weight(1f),
+                headlineContent = { Text(group.name, style = MaterialTheme.typography.titleMedium) },
+                supportingContent = {
+                    Text(
+                        "${group.members.size} members · ${group.expenses.size} expenses",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            )
+            if (onDelete != null) {
+                SecondaryButton(
+                    text = "Delete",
+                    onClick = onDelete,
+                    modifier = Modifier
+                        .padding(end = Dimens.spacingMd)
+                        .testTag("deleteGroup")
                 )
             }
-        )
+        }
     }
 }
 
