@@ -35,6 +35,8 @@ object GroupStore {
         return group
     }
 
+    fun deleteGroup(groupId: String): Boolean = false
+
     fun addMember(groupId: String, name: String): Member {
         val member = Member(name = name)
         updateGroup(groupId) { it.copy(members = it.members + member) }
