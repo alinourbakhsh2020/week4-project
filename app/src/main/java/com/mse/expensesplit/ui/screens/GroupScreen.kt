@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -257,6 +258,8 @@ private fun ExpenseForm(group: Group) {
 
 @Composable
 private fun ReceiptSection(group: Group) {
+    var expensePendingDeletion by remember(group.id) { mutableStateOf<Expense?>(null) }
+
     Text("Receipt", style = MaterialTheme.typography.titleMedium)
     if (group.expenses.isEmpty()) {
         Text(
@@ -279,7 +282,37 @@ private fun ReceiptSection(group: Group) {
                 "Paid by ${nameOf(expense.paidById)} · shared by ${expense.participantIds.joinToString("، ") { nameOf(it) }}",
                 style = MaterialTheme.typography.bodyMedium
             )
+            SecondaryButton(
+                text = "Delete",
+                onClick = { expensePendingDeletion = expense },
+                modifier = Modifier.testTag("deleteExpense")
+            )
         }
+    }
+
+    expensePendingDeletion?.let { expense ->
+        AlertDialog(
+            onDismissRequest = { expensePendingDeletion = null },
+            title = { Text("Delete expense?") },
+            text = { Text("Delete \"${expense.title}\" from this group?") },
+            confirmButton = {
+                PrimaryButton(
+                    text = "Delete",
+                    onClick = {
+                        GroupStore.removeExpense(group.id, expense.id)
+                        expensePendingDeletion = null
+                    },
+                    modifier = Modifier.testTag("confirmDeleteExpense")
+                )
+            },
+            dismissButton = {
+                SecondaryButton(
+                    text = "Cancel",
+                    onClick = { expensePendingDeletion = null },
+                    modifier = Modifier.testTag("cancelDeleteExpense")
+                )
+            }
+        )
     }
 
     Text(
